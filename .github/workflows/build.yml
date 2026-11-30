@@ -1,0 +1,87 @@
+name: build custom capes
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "2"
+      STARLING_COMMIT: 3afc2a437476442cc95d62ff17c5edeef642c220
+    steps:
+      - name: Checkout the mod
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+          sudo apt-get clean
+
+      - name: Checkout Starling at the pinned build
+        uses: actions/checkout@v4
+        with:
+          repository: starling-client/starling
+          ref: ${{ env.STARLING_COMMIT }}
+          path: starling
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev pkg-config
+
+      - name: Read the pinned Rust
+        id: rust
+        run: echo "version=$(cat starling/tools/ci/rust-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Install the pinned Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+
+      - name: Cache Cargo builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            starling -> target
+            . -> target
+          shared-key: custom-capes-v2-3afc
+
+      - name: Build a local SDK for the pinned build
+        working-directory: starling
+        run: tools/developer_sdk.sh "$GITHUB_WORKSPACE/sdk-base"
+
+      - name: Build the debug mod tool
+        working-directory: starling
+        run: cargo build --locked -p cargo-sunrise-mod
+
+      - name: Build the mod
+        env:
+          SUNRISE_SDK_BASE: ${{ github.workspace }}/sdk-base
+        run: |
+          SUNRISE_SDK_TRUSTED_KEY=$(cat "$SUNRISE_SDK_BASE/developer-key.pub")
+          export SUNRISE_SDK_TRUSTED_KEY
+          export PATH="$GITHUB_WORKSPACE/starling/target/debug:$PATH"
+          cargo sunrise-mod check
+          cargo sunrise-mod build
+          test -f target/sunrise-mod/custom_capes.smod
+          cp target/sunrise-mod/custom_capes.smod custom_capes-3.1.0.smod
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: custom_capes-smod
+          path: |
+            custom_capes-3.1.0.smod
+            Cargo.lock
+          if-no-files-found: error
