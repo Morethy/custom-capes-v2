@@ -74,7 +74,7 @@ jobs:
         working-directory: starling
         env:
           RUSTC_WRAPPER: ${{ runner.temp }}/rustc-cap-lints.sh
-        run: tools/developer_sdk.sh "$GITHUB_WORKSPACE/sdk-base"
+        run: tools/developer_sdk.sh "$RUNNER_TEMP/sdk-base"
 
       - name: Build the debug mod tool
         working-directory: starling
@@ -82,7 +82,7 @@ jobs:
 
       - name: Build the mod
         env:
-          SUNRISE_SDK_BASE: ${{ github.workspace }}/sdk-base
+          SUNRISE_SDK_BASE: ${{ runner.temp }}/sdk-base
         run: |
           SUNRISE_SDK_TRUSTED_KEY=$(cat "$SUNRISE_SDK_BASE/developer-key.pub")
           export SUNRISE_SDK_TRUSTED_KEY
