@@ -95,6 +95,13 @@ jobs:
         working-directory: starling
         run: cargo build --locked -p cargo-sunrise-mod
 
+      - name: Seed the pinned game source
+        run: |
+          source_dir="$HOME/.cache/sunrise-mod/source/$STARLING_COMMIT"
+          mkdir -p "$source_dir"
+          tar -C starling --exclude=.git --exclude=target -cf - . | tar -C "$source_dir" -xf -
+          printf '%s\n' "$STARLING_COMMIT" > "$source_dir/.horizon-revision"
+
       - name: Build the mod
         env:
           SUNRISE_SDK_BASE: ${{ runner.temp }}/sdk-base
