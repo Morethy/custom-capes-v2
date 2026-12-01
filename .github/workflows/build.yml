@@ -95,13 +95,6 @@ jobs:
         working-directory: starling
         run: cargo build --locked -p cargo-sunrise-mod
 
-      - name: Seed the pinned game source
-        run: |
-          source_dir="$HOME/.cache/sunrise-mod/source/$STARLING_COMMIT"
-          mkdir -p "$source_dir"
-          tar -C starling --exclude=.git --exclude=target -cf - . | tar -C "$source_dir" -xf -
-          printf '%s\n' "$STARLING_COMMIT" > "$source_dir/.horizon-revision"
-
       - name: Build the mod
         env:
           SUNRISE_SDK_BASE: ${{ runner.temp }}/sdk-base
@@ -110,6 +103,11 @@ jobs:
           export SUNRISE_SDK_TRUSTED_KEY
           export PATH="$GITHUB_WORKSPACE/starling/target/debug:$PATH"
           cargo sunrise-mod check
+          work=$(find "$HOME/.cache/sunrise-mod/work" -maxdepth 1 -mindepth 1 -type d -name 'custom_capes-*' | head -n1)
+          source_dir="$work/source/$STARLING_COMMIT"
+          mkdir -p "$source_dir"
+          tar -C starling --exclude=.git --exclude=target -cf - . | tar -C "$source_dir" -xf -
+          printf '%s\n' "$STARLING_COMMIT" > "$source_dir/.horizon-revision"
           cargo sunrise-mod build
           test -f target/sunrise-mod/custom_capes.smod
           cp target/sunrise-mod/custom_capes.smod custom_capes-3.1.0.smod
