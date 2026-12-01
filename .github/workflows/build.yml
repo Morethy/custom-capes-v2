@@ -70,11 +70,26 @@ jobs:
           EOF
           chmod +x "$RUNNER_TEMP/rustc-cap-lints.sh"
 
+      - name: Restore the local SDK
+        id: sdk-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/sdk-base
+          key: sdk-${{ env.STARLING_COMMIT }}-${{ steps.rust.outputs.version }}-v1
+
       - name: Build a local SDK for the pinned build
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
         working-directory: starling
         env:
           RUSTC_WRAPPER: ${{ runner.temp }}/rustc-cap-lints.sh
         run: tools/developer_sdk.sh "$RUNNER_TEMP/sdk-base"
+
+      - name: Save the local SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/sdk-base
+          key: sdk-${{ env.STARLING_COMMIT }}-${{ steps.rust.outputs.version }}-v1
 
       - name: Build the debug mod tool
         working-directory: starling
@@ -103,3 +118,14 @@ jobs:
             custom_capes-3.1.0.smod
             Cargo.lock
           if-no-files-found: error
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v3.1.0' }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" custom_capes-3.1.0.smod --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" custom_capes-3.1.0.smod --title "Custom Capes 3.1.0" --notes "Custom capes for Starling Preview 3afc." --repo "$GITHUB_REPOSITORY"
+          fi
