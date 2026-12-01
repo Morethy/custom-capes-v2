@@ -105,9 +105,13 @@ jobs:
           cargo sunrise-mod check
           work=$(find "$HOME/.cache/sunrise-mod/work" -maxdepth 1 -mindepth 1 -type d -name 'custom_capes-*' | head -n1)
           source_dir="$work/source/$STARLING_COMMIT"
+          echo "work=$work"
+          echo "source_dir=$source_dir"
           mkdir -p "$source_dir"
           tar -C starling --exclude=.git --exclude=target -cf - . | tar -C "$source_dir" -xf -
           printf '%s\n' "$STARLING_COMMIT" > "$source_dir/.horizon-revision"
+          ls -la "$source_dir" | head
+          find "$HOME/.cache/sunrise-mod" -maxdepth 3 -type d | head -20
           cargo sunrise-mod build
           test -f target/sunrise-mod/custom_capes.smod
           cp target/sunrise-mod/custom_capes.smod custom_capes-3.1.0.smod
