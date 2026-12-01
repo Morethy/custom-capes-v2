@@ -88,6 +88,9 @@ jobs:
           export SUNRISE_SDK_TRUSTED_KEY
           export PATH="$GITHUB_WORKSPACE/starling/target/debug:$PATH"
           cargo sunrise-mod check
+          work=$(find "$HOME/.cache/sunrise-mod/work" -maxdepth 1 -mindepth 1 -type d -name 'custom_capes-*' | head -n1)
+          mkdir -p "$work/game-lock"
+          cp starling/Cargo.lock "$work/game-lock/$STARLING_COMMIT.lock"
           cargo sunrise-mod build
           test -f target/sunrise-mod/custom_capes.smod
           cp target/sunrise-mod/custom_capes.smod custom_capes-3.1.0.smod
