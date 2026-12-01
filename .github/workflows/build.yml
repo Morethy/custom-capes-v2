@@ -57,23 +57,23 @@ jobs:
             . -> target
           shared-key: custom-capes-v2-3afc
 
-      - name: Allow the pinned build's private-interface warning
+      - name: Allow the pinned build's generated-code lints
         run: |
-          cat > "$RUNNER_TEMP/rustc-allow-private.sh" <<'EOF'
+          cat > "$RUNNER_TEMP/rustc-cap-lints.sh" <<'EOF'
           #!/bin/sh
           for arg in "$@"; do
             if [ "$arg" = "--version" ]; then
               exec "$@"
             fi
           done
-          exec "$@" -A private_interfaces
+          exec "$@" --cap-lints allow
           EOF
-          chmod +x "$RUNNER_TEMP/rustc-allow-private.sh"
+          chmod +x "$RUNNER_TEMP/rustc-cap-lints.sh"
 
       - name: Build a local SDK for the pinned build
         working-directory: starling
         env:
-          RUSTC_WRAPPER: ${{ runner.temp }}/rustc-allow-private.sh
+          RUSTC_WRAPPER: ${{ runner.temp }}/rustc-cap-lints.sh
         run: tools/developer_sdk.sh "$GITHUB_WORKSPACE/sdk-base"
 
       - name: Build the debug mod tool
