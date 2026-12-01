@@ -17,6 +17,7 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_BUILD_JOBS: "2"
+      MOD_VERSION: 3.1.1
       STARLING_COMMIT: 3afc2a437476442cc95d62ff17c5edeef642c220
     steps:
       - name: Checkout the mod
@@ -112,24 +113,24 @@ jobs:
           cargo sunrise-mod check
           cargo sunrise-mod build
           test -f target/sunrise-mod/custom_capes.smod
-          cp target/sunrise-mod/custom_capes.smod custom_capes-3.1.0.smod
+          cp target/sunrise-mod/custom_capes.smod "custom_capes-$MOD_VERSION.smod"
 
       - name: Upload the package
         uses: actions/upload-artifact@v4
         with:
           name: custom_capes-smod
           path: |
-            custom_capes-3.1.0.smod
+            custom_capes-${{ env.MOD_VERSION }}.smod
             Cargo.lock
           if-no-files-found: error
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v3.1.0' }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.MOD_VERSION) }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" custom_capes-3.1.0.smod --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" "custom_capes-$MOD_VERSION.smod" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" custom_capes-3.1.0.smod --title "Custom Capes 3.1.0" --notes "Custom capes for Starling Preview 3afc." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "custom_capes-$MOD_VERSION.smod" --title "Custom Capes $MOD_VERSION" --notes "Custom capes for Starling Preview 3afc." --repo "$GITHUB_REPOSITORY"
           fi

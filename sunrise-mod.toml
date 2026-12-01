@@ -1,6 +1,6 @@
 id = "custom_capes"
 name = "Custom Capes"
-version = "3.1.0"
+version = "3.1.1"
 description = "Client-side custom capes from a public GitHub registry."
 authors = []
 api = "0.2"
@@ -14,7 +14,7 @@ mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
 
 [[native.mixin]]
 id = "remote-capes"
-target = "sunrise_client::game::native_hooks::client_tick_pre::Game<'_>::native_client_tick_pre"
+target = "sunrise_client::game::remote::skin::Game<'_>::resolve_inline_profiles"
 kind = "HEAD"
 helper = "src/mixins/remote_capes.rs"
 bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
