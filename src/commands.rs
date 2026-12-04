@@ -288,12 +288,10 @@ fn gui(host: &mut dyn ClientHost, _: &CommandInvocation) -> Option<i32> {
 }
 
 fn database(host: &mut dyn ClientHost, _: &CommandInvocation) -> Option<i32> {
-    let style = TextStyle {
-        color: Some("aqua".to_owned()),
-        underlined: Some(true),
-        click: Some(TextClick::OpenUrl(DATABASE_URL.to_owned())),
-        ..TextStyle::default()
-    };
+    let mut style = TextStyle::default();
+    style.color = Some("aqua".to_owned());
+    style.underlined = Some(true);
+    style.click = Some(TextClick::OpenUrl(DATABASE_URL.to_owned()));
     let _ = host.chat_line(Text::literal(DATABASE_URL).with_style(style));
     Some(1)
 }
