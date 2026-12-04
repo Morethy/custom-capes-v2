@@ -8,7 +8,7 @@ use mod_api::{
 };
 
 const DATABASE_URL: &str =
-    "https://docs.google.com/spreadsheets/d/1tuQiE-0leW88em9OHbZnH-RFNhVqgoHhIt9WQbeqqWw";
+    "https://docs.google.com/spreadsheets/d/1tuQiE-0leW88em9OHbZnH-RFNhVqgoHhIt9WQbeqqWw/edit?usp=sharing";
 
 pub fn register(event: &mut RegisterClientCommandsEvent<'_>) {
     event
