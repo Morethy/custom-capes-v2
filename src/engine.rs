@@ -6,7 +6,8 @@ use mod_api::{ChunkSnapshot, ClientHost, HostBlockStates};
 use sft_engine::crack::{self, Obs};
 use sft_engine::world::World;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -50,6 +51,7 @@ enum Job {
 
 static SHARED: OnceLock<Arc<Mutex<Shared>>> = OnceLock::new();
 static JOBS: OnceLock<Sender<Job>> = OnceLock::new();
+static SAVED: OnceLock<PathBuf> = OnceLock::new();
 
 fn shared() -> Arc<Mutex<Shared>> {
     SHARED
@@ -64,8 +66,9 @@ fn lock() -> MutexGuard<'static, Shared> {
         .unwrap_or_else(|poison| poison.into_inner())
 }
 
-pub fn start(data_dir: PathBuf) {
+pub fn start(data_dir: PathBuf, saved: PathBuf) {
     let shared = shared();
+    let _ = SAVED.set(saved);
     let (send, receive) = channel();
     if JOBS.set(send).is_err() {
         return;
@@ -106,15 +109,23 @@ fn run(data_dir: PathBuf, jobs: std::sync::mpsc::Receiver<Job>, shared: Arc<Mute
                 let config = crate::config_snapshot();
                 let scan = crate::detect::scan(&*metadata, &snapshot, &dimension, &config);
                 let mut state = shared.lock().unwrap_or_else(|p| p.into_inner());
-                merge(&mut state, scan);
+                let added = merge(&mut state, scan);
+                if added > 0 {
+                    save(&state);
+                }
+                let search = added > 0 && !state.running && !state.structures.is_empty();
                 let _ = chunk;
+                drop(state);
+                if search {
+                    start_search();
+                }
             }
             Job::Search => start_search(),
         }
     }
 }
 
-fn merge(state: &mut Shared, scan: Scan) {
+fn merge(state: &mut Shared, scan: Scan) -> usize {
     let mut new_structures = 0usize;
     for observation in scan.structures {
         if state
@@ -140,6 +151,69 @@ fn merge(state: &mut Shared, scan: Scan) {
             state.biomes.len()
         );
     }
+    new_structures
+}
+
+fn save(state: &Shared) {
+    let Some(path) = SAVED.get() else {
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let text = state
+        .structures
+        .iter()
+        .map(|observation| {
+            format!(
+                "{};{};{}",
+                observation.kind.key(),
+                observation.chunk.0,
+                observation.chunk.1
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let _ = fs::write(path, text);
+}
+
+pub fn restore() -> Result<usize, String> {
+    let Some(path) = SAVED.get() else {
+        return Err("no save location is available".to_owned());
+    };
+    let text = fs::read_to_string(path).map_err(|error| format!("no saved structures: {error}"))?;
+    let mut restored = 0usize;
+    let mut state = lock();
+    for line in text.lines() {
+        let mut parts = line.split(';');
+        let (Some(kind), Some(x), Some(z), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        let Some(kind) = FeatureKind::parse(kind) else {
+            continue;
+        };
+        let (Ok(x), Ok(z)) = (x.parse::<i32>(), z.parse::<i32>()) else {
+            continue;
+        };
+        if state.seen_structures.insert((kind, (x, z))) {
+            state.structures.push(StructureObs {
+                kind,
+                chunk: (x, z),
+                pos: [x * 16, 0, z * 16],
+            });
+            restored += 1;
+        }
+    }
+    state.structures.sort();
+    if restored > 0 {
+        state.status = format!(
+            "restored {restored} structures; {} total",
+            state.structures.len()
+        );
+    }
+    Ok(restored)
 }
 
 pub fn observe(host: &mut dyn ClientHost, dimension: &str, chunk: [i32; 2]) {

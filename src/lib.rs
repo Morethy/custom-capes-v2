@@ -35,8 +35,12 @@ impl Hooks for SeedcrackerX {
             let _ = CONFIG.set(Mutex::new(config::Config::default()));
         }
 
+        let saved = CONFIG_DIR
+            .get()
+            .map(|dir| dir.join("SeedCrackerX saved structures.txt"))
+            .unwrap_or_else(|| PathBuf::from("SeedCrackerX saved structures.txt"));
         match data::install(context) {
-            Ok(data) => engine::start(data),
+            Ok(data) => engine::start(data, saved),
             Err(error) => {
                 eprintln!("[seedcrackerx] {error}");
                 engine::fail(format!("worldgen data unavailable: {error}"));
