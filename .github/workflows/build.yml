@@ -144,6 +144,8 @@ jobs:
           mkdir -p "$source_dir"
           tar -C starling --exclude=.git --exclude=target -cf - . | tar -C "$source_dir" -xf -
           printf '%s\n' "$STARLING_COMMIT" > "$source_dir/.horizon-revision"
+          mkdir -p "$work/game-lock"
+          cp starling/Cargo.lock "$work/game-lock/$STARLING_COMMIT.lock"
           cargo sunrise-mod build --update-lock
           cargo sunrise-mod check
           cargo sunrise-mod build
