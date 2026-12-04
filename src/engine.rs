@@ -22,6 +22,7 @@ struct Shared {
     seen_biomes: HashSet<String>,
     seeds: Vec<i64>,
     running: bool,
+    scanned: HashSet<(String, [i32; 2])>,
 }
 
 impl Default for Shared {
@@ -35,6 +36,7 @@ impl Default for Shared {
             seen_biomes: HashSet::new(),
             seeds: Vec::new(),
             running: false,
+            scanned: HashSet::new(),
         }
     }
 }
@@ -109,12 +111,12 @@ fn run(data_dir: PathBuf, jobs: std::sync::mpsc::Receiver<Job>, shared: Arc<Mute
                 let config = crate::config_snapshot();
                 let scan = crate::detect::scan(&*metadata, &snapshot, &dimension, &config);
                 let mut state = shared.lock().unwrap_or_else(|p| p.into_inner());
+                state.scanned.insert((dimension.clone(), chunk));
                 let added = merge(&mut state, scan);
                 if added > 0 {
                     save(&state);
                 }
                 let search = added > 0 && !state.running && !state.structures.is_empty();
-                let _ = chunk;
                 drop(state);
                 if search {
                     start_search();
@@ -214,6 +216,17 @@ pub fn restore() -> Result<usize, String> {
         );
     }
     Ok(restored)
+}
+
+pub fn reload(host: &mut dyn ClientHost) -> usize {
+    let chunks = {
+        let state = lock();
+        state.scanned.iter().cloned().collect::<Vec<_>>()
+    };
+    for (dimension, chunk) in &chunks {
+        observe(host, dimension, *chunk);
+    }
+    chunks.len()
 }
 
 pub fn observe(host: &mut dyn ClientHost, dimension: &str, chunk: [i32; 2]) {
@@ -340,6 +353,7 @@ pub fn clear() {
     state.seen_structures.clear();
     state.seen_biomes.clear();
     state.seeds.clear();
+    state.scanned.clear();
     if let Some(path) = SAVED.get() {
         let _ = fs::remove_file(path);
     }

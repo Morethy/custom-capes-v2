@@ -188,7 +188,11 @@ fn finder_category(host: &mut dyn ClientHost, invocation: &CommandInvocation) ->
 }
 
 fn finder_reload(host: &mut dyn ClientHost, _: &CommandInvocation) -> Option<i32> {
-    reply(host, "finders reloaded; new chunks will be scanned again");
+    let count = engine::reload(host);
+    reply(
+        host,
+        format!("queued {count} loaded chunks for finder scanning"),
+    );
     Some(1)
 }
 
