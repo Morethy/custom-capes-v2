@@ -23,6 +23,7 @@ const NAMES: &[&str] = &[
     "minecraft:end_stone_bricks",
     "minecraft:purpur_block",
     "minecraft:chest",
+    "minecraft:sandstone",
     "minecraft:sandstone_slab",
     "minecraft:birch_planks",
     "minecraft:snow_block",
