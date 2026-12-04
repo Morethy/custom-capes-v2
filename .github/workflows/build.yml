@@ -18,7 +18,7 @@ jobs:
       CARGO_INCREMENTAL: "0"
       CARGO_BUILD_JOBS: "2"
       MOD_VERSION: 2.16.2
-      STARLING_COMMIT: 3afc2a437476442cc95d62ff17c5edeef642c220
+      STARLING_COMMIT: 6b88e52b2be956e32007f632923a1cdabd07679b
       SFT_COMMIT: 6823fd505896807051c4ce70f12e94a7ed639b9a
     steps:
       - name: Checkout the mod
@@ -71,7 +71,7 @@ jobs:
           workspaces: |
             starling -> target
             . -> target
-          shared-key: seedcrackerx-3afc
+          shared-key: seedcrackerx-6b88
 
       - name: Cache Minecraft data
         uses: actions/cache@v4
@@ -163,8 +163,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.MOD_VERSION) }}
         run: |
+          notes="SeedcrackerX for Starling Preview 7."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "seedcrackerx-$MOD_VERSION.smod" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "seedcrackerx-$MOD_VERSION.smod" --title "SeedcrackerX $MOD_VERSION" --notes "SeedcrackerX for Starling Preview 3afc." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "seedcrackerx-$MOD_VERSION.smod" --title "SeedcrackerX $MOD_VERSION" --notes "$notes" --repo "$GITHUB_REPOSITORY"
           fi
