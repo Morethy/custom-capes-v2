@@ -29,6 +29,8 @@ const NAMES: &[&str] = &[
     "minecraft:snow_block",
     "minecraft:ice",
     "minecraft:tuff_bricks",
+    "minecraft:end_gateway",
+    "minecraft:emerald_ore",
 ];
 
 #[derive(Clone, Copy)]
@@ -418,6 +420,20 @@ pub fn scan(
             }
         }
 
+        if config.emerald_ore.enabled {
+            if let Some(pos) = blocks
+                .all("minecraft:emerald_ore")
+                .filter(|pos| (4..=32).contains(&pos[1]))
+                .min()
+            {
+                out.structures.push(StructureObs {
+                    kind: FeatureKind::EmeraldOre,
+                    chunk: (pos[0] >> 4, pos[2] >> 4),
+                    pos: *pos,
+                });
+            }
+        }
+
         if config.dungeon.enabled {
             for &pos in blocks.all("minecraft:spawner") {
                 let mut floor = 0;
@@ -440,23 +456,46 @@ pub fn scan(
                 }
             }
         }
-    } else if dimension.contains("the_end") && config.end_city.enabled {
-        for &pos in blocks.all("minecraft:magenta_stained_glass") {
-            if let Some(origin) = infer_with_fix(pos, [0, 2, 2], 8, 8, [1, 1]) {
-                let windows = [
-                    [origin[0], origin[1] + 2, origin[2] + 2],
-                    [origin[0], origin[1] + 2, origin[2] + 5],
-                    [origin[0] + 7, origin[1] + 2, origin[2] + 2],
-                    [origin[0] + 7, origin[1] + 2, origin[2] + 5],
-                ];
-                if windows
-                    .iter()
-                    .all(|&p| blocks.has("minecraft:magenta_stained_glass", p))
-                {
+    } else if dimension.contains("the_end") {
+        if config.end_city.enabled {
+            for &pos in blocks.all("minecraft:magenta_stained_glass") {
+                if let Some(origin) = infer_with_fix(pos, [0, 2, 2], 8, 8, [1, 1]) {
+                    let windows = [
+                        [origin[0], origin[1] + 2, origin[2] + 2],
+                        [origin[0], origin[1] + 2, origin[2] + 5],
+                        [origin[0] + 7, origin[1] + 2, origin[2] + 2],
+                        [origin[0] + 7, origin[1] + 2, origin[2] + 5],
+                    ];
+                    if windows
+                        .iter()
+                        .all(|&p| blocks.has("minecraft:magenta_stained_glass", p))
+                    {
+                        out.structures.push(StructureObs {
+                            kind: FeatureKind::EndCity,
+                            chunk: (origin[0] >> 4, origin[2] >> 4),
+                            pos: origin,
+                        });
+                    }
+                }
+            }
+        }
+
+        if config.end_gateway.enabled {
+            for &pos in blocks.all("minecraft:end_gateway") {
+                let mut y = pos[1];
+                let mut height = 0;
+                while y > snapshot.min_y() && height <= 10 {
+                    y -= 1;
+                    height += 1;
+                    if is_block(meta, snapshot, [pos[0], y, pos[2]], "minecraft:end_stone") {
+                        break;
+                    }
+                }
+                if (4..=10).contains(&height) {
                     out.structures.push(StructureObs {
-                        kind: FeatureKind::EndCity,
-                        chunk: (origin[0] >> 4, origin[2] >> 4),
-                        pos: origin,
+                        kind: FeatureKind::EndGateway,
+                        chunk: (pos[0] >> 4, pos[2] >> 4),
+                        pos,
                     });
                 }
             }
