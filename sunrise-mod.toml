@@ -1,6 +1,6 @@
 id = "seedcrackerx"
 name = "SeedcrackerX"
-version = "2.16.2"
+version = "2.16.3"
 description = "Finds the seed of multiplayer and singleplayer worlds from observed biomes, structures and decorators."
 authors = ["KaptainWutax", "19MisterX98"]
 api = "0.2"

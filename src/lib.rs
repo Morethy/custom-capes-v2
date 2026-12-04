@@ -1,4 +1,4 @@
-//! SeedcrackerX 2.16.2, ported to Starling's native mod API.
+//! SeedcrackerX 2.16.3, ported to Starling's native mod API.
 
 mod commands;
 mod config;
@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 pub const MOD_ID: &str = "seedcrackerx";
-pub const MOD_VERSION: &str = "2.16.2";
+pub const MOD_VERSION: &str = "2.16.3";
 
 static CONFIG: OnceLock<Mutex<config::Config>> = OnceLock::new();
 static CONFIG_DIR: OnceLock<PathBuf> = OnceLock::new();
@@ -28,6 +28,7 @@ struct SeedcrackerX;
 #[mod_api::sunrise_mod]
 impl Hooks for SeedcrackerX {
     fn register(&self, _registrar: &mut dyn Registrar, context: &RegistrationContext) {
+        eprintln!("[seedcrackerx] register hook");
         let instance = context.instance_dir().and_then(|dir| dir.to_path_buf());
         if let Some(instance) = instance {
             let config_dir = instance.join("config");
@@ -42,7 +43,10 @@ impl Hooks for SeedcrackerX {
             .map(|dir| dir.join("SeedCrackerX saved structures.txt"))
             .unwrap_or_else(|| PathBuf::from("SeedCrackerX saved structures.txt"));
         match data::install(context) {
-            Ok(data) => engine::start(data, saved),
+            Ok(data) => {
+                engine::start(data, saved);
+                eprintln!("[seedcrackerx] worldgen data installed");
+            }
             Err(error) => {
                 eprintln!("[seedcrackerx] {error}");
                 engine::fail(format!("worldgen data unavailable: {error}"));
@@ -65,7 +69,12 @@ impl Hooks for SeedcrackerX {
         _host: &mut dyn ClientHost,
         event: &mut RegisterClientCommandsEvent<'_>,
     ) {
+        eprintln!("[seedcrackerx] register_client_commands hook");
         commands::register(event);
+        eprintln!(
+            "[seedcrackerx] registered {} client commands",
+            event.commands.len()
+        );
     }
 
     fn submit_custom_geometry(

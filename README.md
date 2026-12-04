@@ -1,6 +1,6 @@
 # SeedcrackerX
 
-A native Starling Preview 7 port of SeedcrackerX 2.16.2 for Minecraft 26.3. It watches
+A native Starling Preview 7 port of SeedcrackerX 2.16.3 for Minecraft 26.3. It watches
 loaded chunks, records structure anchors and biomes, and cracks the world seed
 from the collected observations using the bundled worldgen engine.
 
