@@ -93,17 +93,225 @@ impl Blocks {
     }
 }
 
-fn is_block(meta: &dyn BlockMetadata, snapshot: &ChunkSnapshot, pos: [i32; 3], name: &str) -> bool {
+fn block_name<'a>(
+    meta: &'a dyn BlockMetadata,
+    snapshot: &ChunkSnapshot,
+    pos: [i32; 3],
+) -> Option<&'a str> {
     let [cx, cz] = snapshot.pos();
     let lx = pos[0] - cx * 16;
     let lz = pos[2] - cz * 16;
     if !(0..16).contains(&lx) || !(0..16).contains(&lz) {
-        return false;
+        return None;
     }
     snapshot
         .block_state(lx as u8, pos[1], lz as u8)
         .and_then(|state| meta.name(state.block()).ok())
-        .is_some_and(|block| block == name)
+}
+
+fn is_block(meta: &dyn BlockMetadata, snapshot: &ChunkSnapshot, pos: [i32; 3], name: &str) -> bool {
+    block_name(meta, snapshot, pos).is_some_and(|block| block == name)
+}
+
+#[derive(Clone, Copy)]
+enum Direction {
+    North,
+    South,
+    East,
+    West,
+}
+
+impl Direction {
+    fn step(self) -> [i32; 2] {
+        match self {
+            Self::North => [0, -1],
+            Self::South => [0, 1],
+            Self::East => [1, 0],
+            Self::West => [-1, 0],
+        }
+    }
+
+    fn clockwise(self) -> Self {
+        match self {
+            Self::North => Self::East,
+            Self::East => Self::South,
+            Self::South => Self::West,
+            Self::West => Self::North,
+        }
+    }
+
+    fn counter_clockwise(self) -> Self {
+        match self {
+            Self::North => Self::West,
+            Self::West => Self::South,
+            Self::South => Self::East,
+            Self::East => Self::North,
+        }
+    }
+
+    fn opposite(self) -> Self {
+        match self {
+            Self::North => Self::South,
+            Self::South => Self::North,
+            Self::East => Self::West,
+            Self::West => Self::East,
+        }
+    }
+}
+
+fn step(pos: [i32; 3], direction: Direction, distance: i32) -> [i32; 3] {
+    let [dx, dz] = direction.step();
+    [pos[0] + dx * distance, pos[1], pos[2] + dz * distance]
+}
+
+fn shipwreck_origin(
+    meta: &dyn BlockMetadata,
+    snapshot: &ChunkSnapshot,
+    chest: [i32; 3],
+) -> Option<[i32; 3]> {
+    let [cx, cz] = snapshot.pos();
+    let lx = (chest[0] - cx * 16) as u8;
+    let lz = (chest[2] - cz * 16) as u8;
+    let state = snapshot.block_state(lx, chest[1], lz)?;
+    if !matches!(state.property(meta, "type"), Ok(Some("single"))) {
+        return None;
+    }
+    let chest_facing = match state.property(meta, "facing").ok()? {
+        Some("north") => Direction::North,
+        Some("south") => Direction::South,
+        Some("east") => Direction::East,
+        Some("west") => Direction::West,
+        _ => return None,
+    };
+
+    let mut stairs = [0i32; 4];
+    let mut total_stairs = 0i32;
+    let mut trapdoors = [0i32; 4];
+    let mut total_trapdoors = 0i32;
+    for dy in -1..=2 {
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                if dx == 0 && dy == 0 && dz == 0 {
+                    continue;
+                }
+                let neighbor = [chest[0] + dx, chest[1] + dy, chest[2] + dz];
+                let Some(name) = block_name(meta, snapshot, neighbor) else {
+                    return None;
+                };
+                if name.ends_with("_stairs") {
+                    stairs[(dy + 1) as usize] += 1;
+                    total_stairs += 1;
+                } else if name.ends_with("_trapdoor") {
+                    trapdoors[(dy + 1) as usize] += 1;
+                    total_trapdoors += 1;
+                }
+            }
+        }
+    }
+
+    let mut chest_x = 4i32;
+    let mut chest_y = 2i32;
+    let mut chest_z = 0i32;
+    let mut length = 16i32;
+    let mut height = 9i32;
+    let mut direction = chest_facing;
+
+    if trapdoors[3] > 4 {
+        chest_z = 9;
+        height = 21;
+        length = 28;
+    } else if total_trapdoors == 0 && stairs[3] == 3 {
+        if stairs[0] == 0 {
+            chest_x = 2;
+            chest_z = 12;
+            direction = chest_facing.opposite();
+        } else {
+            chest_x = 3;
+            chest_y = 5;
+            chest_z = 17;
+            length = 22;
+            direction = chest_facing.clockwise();
+        }
+    } else if total_trapdoors == 0 {
+        if stairs[0] == 4 {
+            if total_stairs > 4 {
+                chest_x = 6;
+                chest_y = 4;
+                chest_z = 12;
+                direction = chest_facing.opposite();
+            } else {
+                chest_x = 6;
+                chest_y = 3;
+                chest_z = 8;
+                length = 17;
+                direction = chest_facing.opposite();
+            }
+        } else if stairs[0] == 3 && total_stairs > 5 {
+            chest_x = 5;
+            chest_z = 6;
+            direction = chest_facing.counter_clockwise();
+        } else if total_stairs == 3 && stairs[0] == 1 && stairs[2] == 1 && stairs[3] == 1 {
+            chest_x = 3;
+            chest_y = 5;
+            chest_z = 17;
+            length = 28;
+            direction = chest_facing.clockwise();
+        }
+
+        let mut probe = chest;
+        probe[1] -= chest_y;
+        probe = step(probe, direction.clockwise(), chest_x - 4);
+        probe = step(probe, direction, -chest_z - 1);
+        if let Some(name) = block_name(meta, snapshot, probe) {
+            if name.ends_with("_planks") || name.ends_with("_log") || name.ends_with("_wood") {
+                if length == 17 {
+                    chest_z += 11;
+                    length += 11;
+                } else {
+                    chest_z += 12;
+                    length += 12;
+                }
+                probe[1] += 10;
+                if let Some(above) = block_name(meta, snapshot, probe) {
+                    if above.ends_with("_log") {
+                        height = 21;
+                    }
+                }
+            }
+        }
+    } else if total_trapdoors == 2 && trapdoors[3] == 2 && stairs[3] == 3 {
+        chest_z = 8;
+        length = 24;
+    } else if total_trapdoors == 2 && total_stairs == 4 && stairs[0] == 2 {
+        chest_x = 5;
+        chest_y = 3;
+        chest_z = 8;
+        length = 24;
+    }
+
+    if chest_z == 0 {
+        return None;
+    }
+
+    let mut origin = chest;
+    origin = step(origin, direction, 15 - chest_z);
+    origin = step(origin, direction.clockwise(), chest_x - 4);
+    origin = step(origin, direction, -15);
+    origin = step(origin, direction.clockwise(), 4);
+
+    let mut end = origin;
+    end = step(end, direction, length - 1);
+    end = step(end, direction.clockwise(), -8);
+    let _ = height;
+    let _ = end;
+
+    let mut chunk_pos = chest;
+    chunk_pos = step(chunk_pos, direction, 15 - chest_z);
+    chunk_pos = step(chunk_pos, direction.clockwise(), chest_x - 4);
+    chunk_pos[0] -= 4;
+    chunk_pos[1] -= chest_y;
+    chunk_pos[2] -= 15;
+    (chunk_pos[0].rem_euclid(16) == 0 && chunk_pos[2].rem_euclid(16) == 0).then_some(chunk_pos)
 }
 
 pub fn scan(
@@ -269,6 +477,18 @@ pub fn scan(
                     chunk: (pos[0] >> 4, pos[2] >> 4),
                     pos: [pos[0] & !15, pos[1], pos[2] & !15],
                 });
+            }
+        }
+
+        if config.shipwreck.enabled {
+            for &chest in blocks.all("minecraft:chest") {
+                if let Some(origin) = shipwreck_origin(meta, snapshot, chest) {
+                    out.structures.push(StructureObs {
+                        kind: FeatureKind::Shipwreck,
+                        chunk: (origin[0] >> 4, origin[2] >> 4),
+                        pos: origin,
+                    });
+                }
             }
         }
 
