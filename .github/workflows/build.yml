@@ -144,14 +144,6 @@ jobs:
           mkdir -p "$source_dir"
           tar -C starling --exclude=.git --exclude=target -cf - . | tar -C "$source_dir" -xf -
           printf '%s\n' "$STARLING_COMMIT" > "$source_dir/.horizon-revision"
-          mkdir -p "$work/game-lock"
-          cp starling/Cargo.lock "$work/game-lock/$STARLING_COMMIT.lock"
-          cargo sunrise-mod build --update-lock
-          cargo update -p cc --precise 1.6.0
-          cargo update -p find-msvc-tools --precise 0.1.14
-          cargo update -p log --precise 0.4.34
-          cargo update -p zerocopy --precise 0.8.60
-          cargo update -p zerocopy-derive --precise 0.8.60
           cargo sunrise-mod check
           cargo sunrise-mod build
           test -f target/sunrise-mod/seedcrackerx.smod
