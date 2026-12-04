@@ -6,10 +6,12 @@ mod data;
 mod detect;
 mod engine;
 mod model;
+mod render;
 
 use mod_api::{
-    ClientChunkLoadEvent, ClientHost, ClientSetupContext, ClientSetupEvent, Hooks,
-    RegisterClientCommandsEvent, Registrar, RegistrationContext,
+    ChunkLoadEvent, ClientChunkLoadEvent, ClientHost, ClientSetupContext, ClientSetupEvent, Hooks,
+    RegisterClientCommandsEvent, Registrar, RegistrationContext, ServerHost,
+    SubmitCustomGeometryEvent,
 };
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
@@ -54,12 +56,24 @@ impl Hooks for SeedcrackerX {
         engine::observe(host, event.dimension, event.chunk);
     }
 
+    fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
+        engine::observe(host, event.dimension, event.chunk);
+    }
+
     fn register_client_commands(
         &self,
         _host: &mut dyn ClientHost,
         event: &mut RegisterClientCommandsEvent<'_>,
     ) {
         commands::register(event);
+    }
+
+    fn submit_custom_geometry(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut SubmitCustomGeometryEvent<'_>,
+    ) {
+        render::submit(host, event);
     }
 }
 

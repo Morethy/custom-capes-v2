@@ -2,7 +2,7 @@
 
 use crate::config::FeatureKind;
 use crate::model::{BiomeObs, Scan, StructureObs};
-use mod_api::{ChunkSnapshot, ClientHost, HostBlockStates};
+use mod_api::{ChunkSnapshot, Host, HostBlockStates};
 use sft_engine::crack::{self, Obs};
 use sft_engine::world::World;
 use std::collections::HashSet;
@@ -218,7 +218,7 @@ pub fn restore() -> Result<usize, String> {
     Ok(restored)
 }
 
-pub fn reload(host: &mut dyn ClientHost) -> usize {
+pub fn reload(host: &mut dyn Host) -> usize {
     let chunks = {
         let state = lock();
         state.scanned.iter().cloned().collect::<Vec<_>>()
@@ -229,7 +229,7 @@ pub fn reload(host: &mut dyn ClientHost) -> usize {
     chunks.len()
 }
 
-pub fn observe(host: &mut dyn ClientHost, dimension: &str, chunk: [i32; 2]) {
+pub fn observe(host: &mut dyn Host, dimension: &str, chunk: [i32; 2]) {
     let Some(level) = host.level(dimension) else {
         return;
     };
@@ -375,4 +375,8 @@ pub fn counts() -> (usize, usize, usize) {
 
 pub fn seeds() -> Vec<i64> {
     lock().seeds.clone()
+}
+
+pub fn structures() -> Vec<StructureObs> {
+    lock().structures.clone()
 }

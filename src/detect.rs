@@ -475,7 +475,7 @@ pub fn scan(
                 out.structures.push(StructureObs {
                     kind: FeatureKind::BuriedTreasure,
                     chunk: (pos[0] >> 4, pos[2] >> 4),
-                    pos: [pos[0] & !15, pos[1], pos[2] & !15],
+                    pos,
                 });
             }
         }
