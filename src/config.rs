@@ -293,6 +293,9 @@ impl FeatureKind {
 
     pub fn parse(name: &str) -> Option<Self> {
         let name = name.to_ascii_lowercase();
+        if name == "pillager_outpost" {
+            return Some(Self::Outpost);
+        }
         Self::ALL.into_iter().find(|kind| kind.key() == name)
     }
 }
