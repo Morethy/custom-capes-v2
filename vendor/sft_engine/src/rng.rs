@@ -1,8 +1,8 @@
 //! Bit-exact ports of Minecraft's random sources (levelgen/RandomSupport, Xoroshiro128PlusPlus,
 //! XoroshiroRandomSource, LegacyRandomSource/WorldgenRandom, *PositionalRandomFactory).
 
-use md5::{Digest, Md5};
-use sha2::Sha256;
+use md5::{Digest as _, Md5};
+use sha2::{Digest as _, Sha256};
 
 pub const GOLDEN_RATIO_64: u64 = 0x9E37_79B9_7F4A_7C15;
 pub const SILVER_RATIO_64: u64 = 0x6A09_E667_F3BC_C909;
