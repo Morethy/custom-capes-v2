@@ -224,13 +224,10 @@ fn gui(host: &mut dyn ClientHost, _: &CommandInvocation) -> Option<i32> {
 }
 
 fn database(host: &mut dyn ClientHost, invocation: &CommandInvocation) -> Option<i32> {
-    let requested = boolean(invocation, "enabled");
-    let mut enabled = false;
-    if let Some(enabled) = requested {
+    if let Some(enabled) = boolean(invocation, "enabled") {
         crate::update_config(|config| config.database_submits = enabled);
     }
-    let config = crate::config_snapshot();
-    enabled = config.database_submits;
+    let enabled = crate::config_snapshot().database_submits;
     reply(
         host,
         format!("database submits: {}", if enabled { "on" } else { "off" }),

@@ -58,7 +58,10 @@ fn shared() -> Arc<Mutex<Shared>> {
 }
 
 fn lock() -> MutexGuard<'static, Shared> {
-    shared().lock().unwrap_or_else(|poison| poison.into_inner())
+    SHARED
+        .get_or_init(|| Arc::new(Mutex::new(Shared::default())))
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner())
 }
 
 pub fn start(data_dir: PathBuf) {
@@ -146,7 +149,7 @@ pub fn observe(host: &mut dyn ClientHost, dimension: &str, chunk: [i32; 2]) {
     let Some(chunk_ref) = host.chunk(level, chunk) else {
         return;
     };
-    let Some(snapshot) = host.chunk_snapshot(chunk_ref) else {
+    let Some(snapshot) = chunk_ref.snapshot(host) else {
         return;
     };
     let Some(metadata) = host.block_states().metadata() else {
