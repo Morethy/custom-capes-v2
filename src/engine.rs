@@ -340,6 +340,9 @@ pub fn clear() {
     state.seen_structures.clear();
     state.seen_biomes.clear();
     state.seeds.clear();
+    if let Some(path) = SAVED.get() {
+        let _ = fs::remove_file(path);
+    }
     state.status = "observations cleared".to_owned();
 }
 
