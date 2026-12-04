@@ -22,6 +22,12 @@ const NAMES: &[&str] = &[
     "minecraft:magenta_stained_glass",
     "minecraft:end_stone_bricks",
     "minecraft:purpur_block",
+    "minecraft:chest",
+    "minecraft:sandstone_slab",
+    "minecraft:birch_planks",
+    "minecraft:snow_block",
+    "minecraft:ice",
+    "minecraft:tuff_bricks",
 ];
 
 #[derive(Clone, Copy)]
@@ -35,6 +41,19 @@ enum Facing {
 const FACINGS: [Facing; 4] = [Facing::North, Facing::South, Facing::East, Facing::West];
 
 impl Facing {
+    fn jigsaw_offset(self, x: i32, y: i32, z: i32, width: i32, depth: i32) -> [i32; 3] {
+        let (layout_x, layout_z) = match self {
+            Facing::North | Facing::South => (width, depth),
+            Facing::East | Facing::West => (depth, width),
+        };
+        match self {
+            Facing::North => [x, y, z],
+            Facing::South => [layout_x - 1 - x, y, layout_z - 1 - z],
+            Facing::East => [layout_x - 1 - z, y, x],
+            Facing::West => [z, y, layout_z - 1 - x],
+        }
+    }
+
     /// The `PieceFinder` position transform for a structure of `width` by `depth`.
     fn offset(self, x: i32, y: i32, z: i32, width: i32, depth: i32) -> [i32; 3] {
         let (max_x, max_z) = match self {
@@ -69,6 +88,19 @@ impl Blocks {
     fn all(&self, name: &str) -> impl Iterator<Item = &[i32; 3]> {
         self.found.get(name).into_iter().flatten()
     }
+}
+
+fn is_block(meta: &dyn BlockMetadata, snapshot: &ChunkSnapshot, pos: [i32; 3], name: &str) -> bool {
+    let [cx, cz] = snapshot.pos();
+    let lx = pos[0] - cx * 16;
+    let lz = pos[2] - cz * 16;
+    if !(0..16).contains(&lx) || !(0..16).contains(&lz) {
+        return false;
+    }
+    snapshot
+        .block_state(lx as u8, pos[1], lz as u8)
+        .and_then(|state| meta.name(state.block()).ok())
+        .is_some_and(|block| block == name)
 }
 
 pub fn scan(
@@ -199,6 +231,192 @@ pub fn scan(
             }
         }
 
+        if config.buried_treasure.enabled {
+            const HOLDERS: &[&str] = &[
+                "minecraft:sandstone",
+                "minecraft:stone",
+                "minecraft:andesite",
+                "minecraft:granite",
+                "minecraft:diorite",
+                "minecraft:coal_ore",
+                "minecraft:iron_ore",
+                "minecraft:gold_ore",
+                "minecraft:gravel",
+            ];
+            for &pos in blocks.all("minecraft:chest") {
+                if pos[0].rem_euclid(16) != 9 || pos[2].rem_euclid(16) != 9 {
+                    continue;
+                }
+                let below = [pos[0], pos[1] - 1, pos[2]];
+                if !HOLDERS
+                    .iter()
+                    .any(|name| is_block(meta, snapshot, below, name))
+                {
+                    continue;
+                }
+                let lx = (pos[0] - snapshot.pos()[0] * 16) as u8;
+                let lz = (pos[2] - snapshot.pos()[1] * 16) as u8;
+                if snapshot.block_state(lx, pos[1], lz).is_some_and(|state| {
+                    matches!(state.property(meta, "waterlogged"), Ok(Some("true")))
+                }) {
+                    continue;
+                }
+                out.structures.push(StructureObs {
+                    kind: FeatureKind::BuriedTreasure,
+                    chunk: (pos[0] >> 4, pos[2] >> 4),
+                    pos: [pos[0] & !15, pos[1], pos[2] & !15],
+                });
+            }
+        }
+
+        if config.desert_well.enabled {
+            for &center in blocks.all("minecraft:sandstone") {
+                let slabs = [
+                    [center[0] - 1, center[1], center[2] - 1],
+                    [center[0], center[1], center[2] - 1],
+                    [center[0] + 1, center[1], center[2] - 1],
+                    [center[0] - 1, center[1], center[2]],
+                    [center[0] + 1, center[1], center[2]],
+                    [center[0] - 1, center[1], center[2] + 1],
+                    [center[0], center[1], center[2] + 1],
+                    [center[0] + 1, center[1], center[2] + 1],
+                ];
+                if !slabs
+                    .iter()
+                    .all(|&p| blocks.has("minecraft:sandstone_slab", p))
+                {
+                    continue;
+                }
+                let origin = [center[0] - 2, center[1] - 5, center[2] - 2];
+                let water = [origin[0] + 2, origin[1] + 1, origin[2] + 2];
+                if !is_block(meta, snapshot, water, "minecraft:water") {
+                    continue;
+                }
+                out.structures.push(StructureObs {
+                    kind: FeatureKind::DesertWell,
+                    chunk: (origin[0] >> 4, origin[2] >> 4),
+                    pos: origin,
+                });
+            }
+        }
+
+        if config.outpost.enabled {
+            for &corner in blocks.all("minecraft:birch_planks") {
+                let origin = [corner[0] - 4, corner[1], corner[2] - 4];
+                if !aligned(origin) {
+                    continue;
+                }
+                let floor = (4..=10).all(|x| {
+                    (4..=10).all(|z| {
+                        blocks.has(
+                            "minecraft:birch_planks",
+                            [origin[0] + x, origin[1], origin[2] + z],
+                        )
+                    })
+                });
+                if !floor {
+                    continue;
+                }
+                let chest = FACINGS.iter().any(|&facing| {
+                    let offset = facing.jigsaw_offset(9, 14, 10, 15, 15);
+                    blocks.has(
+                        "minecraft:chest",
+                        [
+                            origin[0] + offset[0],
+                            origin[1] + offset[1],
+                            origin[2] + offset[2],
+                        ],
+                    )
+                });
+                if chest {
+                    out.structures.push(StructureObs {
+                        kind: FeatureKind::Outpost,
+                        chunk: (origin[0] >> 4, origin[2] >> 4),
+                        pos: origin,
+                    });
+                }
+            }
+        }
+
+        if config.igloo.enabled {
+            for &table in blocks.all("minecraft:crafting_table") {
+                let Some(origin) = infer_jigsaw(table, [1, 1, 5], 7, 8) else {
+                    continue;
+                };
+                let snow = [
+                    [2, 0, 0],
+                    [0, 0, 3],
+                    [4, 0, 0],
+                    [6, 0, 3],
+                    [2, 0, 7],
+                    [4, 0, 7],
+                ];
+                if !FACINGS.into_iter().any(|facing| {
+                    snow.iter().all(|&local| {
+                        let offset = facing.jigsaw_offset(local[0], local[1], local[2], 7, 8);
+                        blocks.has(
+                            "minecraft:snow_block",
+                            [
+                                origin[0] + offset[0],
+                                origin[1] + offset[1],
+                                origin[2] + offset[2],
+                            ],
+                        )
+                    }) && {
+                        let offset = facing.jigsaw_offset(0, 1, 4, 7, 8);
+                        blocks.has(
+                            "minecraft:ice",
+                            [
+                                origin[0] + offset[0],
+                                origin[1] + offset[1],
+                                origin[2] + offset[2],
+                            ],
+                        )
+                    }
+                }) {
+                    continue;
+                }
+                out.structures.push(StructureObs {
+                    kind: FeatureKind::Igloo,
+                    chunk: (origin[0] >> 4, origin[2] >> 4),
+                    pos: origin,
+                });
+            }
+        }
+
+        if config.trial_chambers.enabled {
+            let [cx, cz] = snapshot.pos();
+            let origin_x = cx * 16;
+            let origin_z = cz * 16;
+            let min_y = snapshot.min_y();
+            for y in min_y..min_y + snapshot.height() {
+                let corners = [
+                    [origin_x, y, origin_z],
+                    [origin_x + 15, y, origin_z],
+                    [origin_x, y, origin_z + 15],
+                    [origin_x + 15, y + 1, origin_z + 15],
+                    [origin_x + 7, y, origin_z + 7],
+                ];
+                if corners
+                    .iter()
+                    .all(|&p| blocks.has("minecraft:tuff_bricks", p))
+                {
+                    if (4..=11).all(|x| {
+                        (4..=11).all(|z| {
+                            blocks.has("minecraft:tuff_bricks", [origin_x + x, y, origin_z + z])
+                        })
+                    }) {
+                        out.structures.push(StructureObs {
+                            kind: FeatureKind::TrialChambers,
+                            chunk: (cx, cz),
+                            pos: [origin_x, y, origin_z],
+                        });
+                        break;
+                    }
+                }
+            }
+        }
+
         if config.dungeon.enabled {
             for &pos in blocks.all("minecraft:spawner") {
                 let mut floor = 0;
@@ -320,6 +538,18 @@ fn infer_with_fix(
         }
     }
     None
+}
+
+fn infer_jigsaw(observed: [i32; 3], anchor: [i32; 3], width: i32, depth: i32) -> Option<[i32; 3]> {
+    FACINGS.into_iter().find_map(|facing| {
+        let offset = facing.jigsaw_offset(anchor[0], anchor[1], anchor[2], width, depth);
+        let origin = [
+            observed[0] - offset[0],
+            observed[1] - offset[1],
+            observed[2] - offset[2],
+        ];
+        aligned(origin).then_some(origin)
+    })
 }
 
 fn aligned(origin: [i32; 3]) -> bool {

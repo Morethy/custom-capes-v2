@@ -2,9 +2,9 @@
 
 use crate::config::{Category, FeatureKind, RenderType};
 use crate::engine;
+use mod_api::text::{TextClick, TextStyle};
 use mod_api::{
-    ClientHost, Command, CommandArgumentValue, CommandInvocation, RegisterClientCommandsEvent,
-    Text, TextClick, TextStyle,
+    ClientHost, Command, CommandArgumentValue, CommandInvocation, RegisterClientCommandsEvent, Text,
 };
 
 const DATABASE_URL: &str =
@@ -18,7 +18,8 @@ pub fn register(event: &mut RegisterClientCommandsEvent<'_>) {
         .commands
         .push(Command::new("seedcracker render outlines [mode:word]").executes_client(render));
     event.commands.push(
-        Command::new("seedcracker finder type <name:word> [state:word]").executes_client(finder_type),
+        Command::new("seedcracker finder type <name:word> [state:word]")
+            .executes_client(finder_type),
     );
     event.commands.push(
         Command::new("seedcracker finder category <name:word> [state:word]")
@@ -39,9 +40,9 @@ pub fn register(event: &mut RegisterClientCommandsEvent<'_>) {
     event
         .commands
         .push(Command::new("seedcracker cracker [state:word]").executes_client(cracker));
-    event
-        .commands
-        .push(Command::new("seedcracker cracker debug [state:word]").executes_client(cracker_debug));
+    event.commands.push(
+        Command::new("seedcracker cracker debug [state:word]").executes_client(cracker_debug),
+    );
     event
         .commands
         .push(Command::new("seedcracker version").executes_client(version));
@@ -94,7 +95,10 @@ fn status(host: &mut dyn ClientHost, _: &CommandInvocation) -> Option<i32> {
 fn render(host: &mut dyn ClientHost, invocation: &CommandInvocation) -> Option<i32> {
     let Some(mode) = word(invocation, "mode") else {
         let config = crate::config_snapshot();
-        reply(host, format!("render outlines: {}", render_name(config.render)));
+        reply(
+            host,
+            format!("render outlines: {}", render_name(config.render)),
+        );
         return Some(1);
     };
     let render = match mode.to_ascii_lowercase().as_str() {
@@ -234,10 +238,7 @@ fn cracker(host: &mut dyn ClientHost, invocation: &CommandInvocation) -> Option<
     crate::update_config(|config| config.active = enabled);
     reply(
         host,
-        format!(
-            "cracker {}",
-            if enabled { "enabled" } else { "disabled" }
-        ),
+        format!("cracker {}", if enabled { "enabled" } else { "disabled" }),
     );
     Some(1)
 }
