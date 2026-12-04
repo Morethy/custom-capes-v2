@@ -10,8 +10,8 @@ name = "sft_engine"
 crate-type = ["rlib"]
 
 [dependencies]
-serde_json = { version = "1", features = ["arbitrary_precision"] }
-md-5 = "0.11"
-sha2 = "0.11"
-flate2 = "1"
-rayon = "1"
+serde_json = { version = "=1.0.151", features = ["arbitrary_precision"] }
+md-5 = "=0.10.6"
+sha2 = "=0.11.1"
+flate2 = "=1.1.10"
+rayon = "=1.12.0"
