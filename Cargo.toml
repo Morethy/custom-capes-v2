@@ -1,12 +1,13 @@
 [package]
-name = "custom_capes"
-version = "3.1.1"
+name = "seedcrackerx"
+version = "2.16.2"
 edition = "2024"
 
 [dependencies]
 sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
-png = "=0.18.1"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.151"
+flate2 = "1"
 
-ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
+[dependencies.sft_engine]
+path = "vendor/sft_engine"

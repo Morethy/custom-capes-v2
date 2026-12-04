@@ -1,4 +1,4 @@
-name: build custom capes
+name: build seedcrackerx
 
 on:
   workflow_dispatch:
@@ -17,8 +17,9 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_BUILD_JOBS: "2"
-      MOD_VERSION: 3.1.1
+      MOD_VERSION: 2.16.2
       STARLING_COMMIT: 3afc2a437476442cc95d62ff17c5edeef642c220
+      SFT_COMMIT: 6823fd505896807051c4ce70f12e94a7ed639b9a
     steps:
       - name: Checkout the mod
         uses: actions/checkout@v4
@@ -35,6 +36,20 @@ jobs:
           ref: ${{ env.STARLING_COMMIT }}
           path: starling
           fetch-depth: 1
+
+      - name: Checkout the pinned data generator
+        uses: actions/checkout@v4
+        with:
+          repository: jackstanton6/SeedFindersToolkit
+          ref: ${{ env.SFT_COMMIT }}
+          path: sft
+          fetch-depth: 1
+
+      - name: Install Java 25 for the data generator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
 
       - name: Install build dependencies
         run: |
@@ -56,11 +71,19 @@ jobs:
           workspaces: |
             starling -> target
             . -> target
-          shared-key: custom-capes-v2-3afc
+          shared-key: seedcrackerx-3afc
+
+      - name: Cache Minecraft data
+        uses: actions/cache@v4
+        with:
+          path: |
+            sft/cache
+            sft/data/26.3
+          key: sft-data-${{ env.SFT_COMMIT }}-26.3-v1
 
       - name: Allow the pinned build's generated-code lints
         run: |
-          cat > "$RUNNER_TEMP/rustc-cap-lints.sh" <<'EOF'
+          cat > "$RUNNER_TEMP/rustc-cap-lints.sh" <<'SH'
           #!/bin/sh
           for arg in "$@"; do
             if [ "$arg" = "--version" ]; then
@@ -68,7 +91,7 @@ jobs:
             fi
           done
           exec "$@" --cap-lints allow
-          EOF
+          SH
           chmod +x "$RUNNER_TEMP/rustc-cap-lints.sh"
 
       - name: Restore the local SDK
@@ -96,6 +119,17 @@ jobs:
         working-directory: starling
         run: cargo build --locked -p cargo-sunrise-mod
 
+      - name: Generate worldgen data
+        working-directory: sft
+        run: python3 -m sft data 26.3
+
+      - name: Pack runtime data
+        run: |
+          python3 tools/prepare_runtime.py sft/data/26.3 runtime/seedcracker_data.bin.gz
+          hash=$(sha512sum runtime/seedcracker_data.bin.gz | cut -d' ' -f1)
+          printf '\n[runtime]\n"seedcracker_data.bin.gz" = "%s"\n' "$hash" >> sunrise-mod.toml
+          cat sunrise-mod.toml
+
       - name: Build the mod
         env:
           SUNRISE_SDK_BASE: ${{ runner.temp }}/sdk-base
@@ -105,22 +139,22 @@ jobs:
           export PATH="$GITHUB_WORKSPACE/starling/target/debug:$PATH"
           project=$(realpath .)
           hash=$(printf '%s' "$project" | sha256sum | cut -c1-12)
-          work="$HOME/.cache/sunrise-mod/work/custom_capes-$hash"
+          work="$HOME/.cache/sunrise-mod/work/seedcrackerx-$hash"
           source_dir="$work/source/$STARLING_COMMIT"
           mkdir -p "$source_dir"
           tar -C starling --exclude=.git --exclude=target -cf - . | tar -C "$source_dir" -xf -
           printf '%s\n' "$STARLING_COMMIT" > "$source_dir/.horizon-revision"
           cargo sunrise-mod check
           cargo sunrise-mod build
-          test -f target/sunrise-mod/custom_capes.smod
-          cp target/sunrise-mod/custom_capes.smod "custom_capes-$MOD_VERSION.smod"
+          test -f target/sunrise-mod/seedcrackerx.smod
+          cp target/sunrise-mod/seedcrackerx.smod "seedcrackerx-$MOD_VERSION.smod"
 
       - name: Upload the package
         uses: actions/upload-artifact@v4
         with:
-          name: custom_capes-smod
+          name: seedcrackerx-smod
           path: |
-            custom_capes-${{ env.MOD_VERSION }}.smod
+            seedcrackerx-${{ env.MOD_VERSION }}.smod
             Cargo.lock
           if-no-files-found: error
 
@@ -130,7 +164,7 @@ jobs:
           TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.MOD_VERSION) }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "custom_capes-$MOD_VERSION.smod" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" "seedcrackerx-$MOD_VERSION.smod" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "custom_capes-$MOD_VERSION.smod" --title "Custom Capes $MOD_VERSION" --notes "Custom capes for Starling Preview 3afc." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "seedcrackerx-$MOD_VERSION.smod" --title "SeedcrackerX $MOD_VERSION" --notes "SeedcrackerX for Starling Preview 3afc." --repo "$GITHUB_REPOSITORY"
           fi
